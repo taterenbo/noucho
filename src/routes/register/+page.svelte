@@ -1,0 +1,8 @@
+<script lang="ts">
+ import { onMount } from 'svelte';
+ import { startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
+ let email='',token='',error='',busy=false;
+ onMount(()=>{token=decodeURIComponent(location.hash.slice(1));});
+ async function register(){busy=true;error='';try{if(!token)throw new Error('招待リンクがありません。管理者から受け取ったリンクを開いてください。');if(!browserSupportsWebAuthn())throw new Error('この接続先またはブラウザではパスキーを利用できません。');const r=await fetch('/api/v1/auth/register/options',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,email})});const result=await r.json();if(!r.ok)throw new Error(result.error.message);const response=await startRegistration({optionsJSON:result.options});const verified=await fetch('/api/v1/auth/register/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({flow:result.flow,response})});const data=await verified.json();if(!verified.ok)throw new Error(data.error.message);location.replace('/');}catch(e){error=(e as Error).message || '登録できませんでした。';}finally{busy=false;}}
+</script>
+<div class="login-shell"><section class="login-intro"><h1>農業日誌</h1><p>作業や使用した資材を記録できます。</p></section><section class="card login-card"><a class="brand" href="/login"><span class="mark">農</span>農帖</a><h2>パスキーを登録</h2><p class="muted">招待された方のメールアドレスを入力してください。メールは送信されません。</p><form on:submit|preventDefault={register}><label>メールアドレス<input type="email" bind:value={email} autocomplete="email" required maxlength="254" /></label>{#if error}<p role="alert" class="error">{error}</p>{/if}<button class="primary full" disabled={busy}>{busy?'登録しています…':'パスキーを登録'}</button></form><p class="fine">招待リンクは一度だけ使用できます。</p></section></div>

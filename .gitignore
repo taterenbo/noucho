@@ -1,0 +1,35 @@
+# Dependencies and generated files
+node_modules/
+.pnpm-store/
+.svelte-kit/
+build/
+coverage/
+result
+result-*
+
+# Local configuration and development environment
+.env
+.env.*
+!.env.example
+.direnv/
+*.log
+.DS_Store
+
+# Databases, journals, and backups
+data/
+backups/
+*.sqlite*
+*.db
+*.db-*
+*.db3
+*.db3-*
+*.sql.gz
+*.dump
+*.bak
+*.backup
+
+# Private keys and certificates (public certificates can be added explicitly)
+*.key
+*.pem
+*.p12
+*.pfx
