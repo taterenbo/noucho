@@ -9,5 +9,5 @@ export async function load({ fetch, url }) {
   ]);
   if (!response.ok) throw new Error("日誌を読み込めませんでした。");
   const entries = await response.json();
-  return { ...catalogs, filter, entries: entries.items, next_offset: entries.next_offset, material_names: entries.material_names, equipment_names: entries.equipment_names };
+  return { ...catalogs, filter, entries: entries.items, next_cursor: entries.next_cursor, material_names: entries.material_names, equipment_names: entries.equipment_names };
 }

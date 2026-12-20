@@ -89,6 +89,7 @@ export const openapi = {
           "cultivation_id",
           "work",
           "offset",
+          "cursor",
         ].map((name) => ({ name, in: "query", schema: str })),
       },
       post: {
@@ -165,7 +166,7 @@ for (const [name, properties] of Object.entries(catalogSchemas)) {
   openapi.paths[`/api/v1/${name}/{id}`] = {
     parameters:[{name:"id",in:"path",required:true,schema:str}],
     get:op("登録情報の詳細（使用終了も含む）"),
-    patch:op("登録情報の変更・使用終了・再開",{type:"object",additionalProperties:false,properties:{...bodyProperties,archived:{type:"boolean"}}}),
+    patch:op("登録情報の変更・使用終了・再開",{type:"object",additionalProperties:false,properties:{...bodyProperties,expected_updated_at:nullableId,archived:{type:"boolean"}}}),
   };
 }
 const passkeyBody = (properties,required=[]) => ({type:"object",properties,required});
@@ -260,6 +261,7 @@ success(openapi.paths["/api/v1/entries"].get, {
   properties: {
     items: { type: "array", items: ref("Entry") },
     next_offset: { type: ["integer", "null"] },
+    next_cursor: nullableId,
     material_names: { type: "object", description: "一覧に含まれる資材のIDと現在の名前", additionalProperties: str },
     equipment_names: { type: "object", description: "一覧に含まれる道具・機械のIDと現在の名前", additionalProperties: str },
   },

@@ -92,16 +92,37 @@
  const draftKey=`noucho-draft:${data.context.user.id}:${entry?.id || 'new'}`;
  const body=()=>({date,work,weather,start_time:startTime || null,end_time:endTime || null,location_id:location_id||null,notes,cultivation_id:cultivation_id||null,equipment:equipmentIds,materials:materials.map(({id,material_id,quantity,unit_id,basis})=>({id,material_id,quantity:quantity || null,unit_id:quantity ? unit_id || null : null,basis:quantity ? basis||null : null}))});
  onMount(()=>{key=uuid();try{draftAvailable=!!localStorage.getItem(draftKey);}catch{draftMessage='この端末では下書き保存を使えません。';}const motion=window.matchMedia('(prefers-reduced-motion: reduce)');reducedMotion=motion.matches;const motionChanged=(event:MediaQueryListEvent)=>{reducedMotion=event.matches;};motion.addEventListener('change',motionChanged);const view=window.visualViewport;view?.addEventListener('resize',updatePickerViewport);view?.addEventListener('scroll',updatePickerViewport);return ()=>{motion.removeEventListener('change',motionChanged);view?.removeEventListener('resize',updatePickerViewport);view?.removeEventListener('scroll',updatePickerViewport);clearTimeout(selectionTimer);clearTimeout(highlightTimer);clearTimeout(materialSearchTimer);materialSequence++;unlockPage();};});
- async function draft(){await tick();try{localStorage.setItem(draftKey,JSON.stringify({body:{...body(),materials:materials.map(({id,material_id,quantity,unit_id,basis})=>({id,material_id,quantity,unit_id,basis}))},version:entry?.version??null,requestKey:key,attemptBody}));draftMessage='この端末に下書きを保存しました';}catch{draftMessage='端末への下書き保存ができませんでした';}}
- function restore(){try{const d=JSON.parse(localStorage.getItem(draftKey)||'null');if(!d || d.version!==(entry?.version??null)){error='保存後に日誌が更新されています。古い下書きは復元できません。';return;}({date,work,location_id,notes,materials}=d.body);work=data.context.works.find((x:any)=>x.value===work || x.label===work)?.value || work;weather=Array.isArray(d.body.weather)?d.body.weather.map((v:string)=>data.context.weathers.find((x:any)=>x.value===v || x.label===v)?.value || v):[];equipmentIds=Array.isArray(d.body.equipment)?d.body.equipment:[];loadEquipmentIds(equipmentIds);startTime=d.body.start_time || '';endTime=d.body.end_time || '';const oldTargets=d.body.cultivation_ids;cultivation_id=d.body.cultivation_id || (oldTargets?.length===1 ? oldTargets[0] : '');if(oldTargets?.length>1)error='以前の下書きには複数の栽培が含まれています。対象を１つ選び、必要に応じて別の日誌を作成してください。';materials=materials.map(({id,material_id,quantity,unit_id,basis}:any)=>({id,material_id,quantity:quantity ?? '',unit_id:unit_id ?? '',basis:basis||null}));location_id ||= '';loadMaterialIds(materials.map((m:any)=>m.material_id));key=d.requestKey || uuid();attemptBody=d.attemptBody || '';draftAvailable=false;draftMessage='下書きを復元しました';}catch{error='下書きを復元できませんでした。';}}
- function clearDraft(){localStorage.removeItem(draftKey);draftAvailable=false;draftMessage='下書きを削除しました';}
+ async function draft(){if(draftAvailable)return;await tick();try{localStorage.setItem(draftKey,JSON.stringify({body:{...body(),materials:materials.map(({id,material_id,quantity,unit_id,basis})=>({id,material_id,quantity,unit_id,basis}))},version:entry?.version??null,requestKey:key,attemptBody}));draftMessage='この端末に下書きを保存しました';}catch{draftMessage='端末への下書き保存ができませんでした';}}
+ function restore(){error="";try{const d=JSON.parse(localStorage.getItem(draftKey)||'null');if(!d || d.version!==(entry?.version??null)){error='保存後に日誌が更新されています。古い下書きは復元できません。';return;}({date,work,location_id,notes,materials}=d.body);work=data.context.works.find((x:any)=>x.value===work || x.label===work)?.value || work;weather=Array.isArray(d.body.weather)?d.body.weather.map((v:string)=>data.context.weathers.find((x:any)=>x.value===v || x.label===v)?.value || v):[];equipmentIds=Array.isArray(d.body.equipment)?d.body.equipment:[];loadEquipmentIds(equipmentIds);startTime=d.body.start_time || '';endTime=d.body.end_time || '';const oldTargets=d.body.cultivation_ids;cultivation_id=d.body.cultivation_id || (oldTargets?.length===1 ? oldTargets[0] : '');if(oldTargets?.length>1)error='以前の下書きには複数の栽培が含まれています。対象を１つ選び、必要に応じて別の日誌を作成してください。';materials=materials.map(({id,material_id,quantity,unit_id,basis}:any)=>({id,material_id,quantity:quantity ?? '',unit_id:unit_id ?? '',basis:basis||null}));location_id ||= '';loadMaterialIds(materials.map((m:any)=>m.material_id));key=d.requestKey || uuid();attemptBody=d.attemptBody || '';draftAvailable=false;draftMessage='下書きを復元しました';}catch{error='下書きを復元できませんでした。';}}
+ function clearDraft(){try{localStorage.removeItem(draftKey);}catch{error="下書きを削除できませんでした。";return;}error="";draftAvailable=false;draftMessage='下書きを削除しました';}
  function addMaterial(){materials=[...materials,{id:uuid(),material_id:'',quantity:'',unit_id:'',basis:null}];draft();}
  function clearBasis(m:any){m.basis=null;materials=[...materials];}
- async function save(){error='';if(materials.some(m=>!m.material_id)){error='追加した資材を選択するか、資材行を削除してください。';return;}busy=true;const payload=body();const serialized=JSON.stringify(payload);if(serialized!==attemptBody){key=uuid();attemptBody=serialized;}await draft();try{const saved=await send(entry?`entries/${entry.id}`:'entries',entry?'PATCH':'POST',entry?{...payload,expected_version:entry.version}:payload,entry?{}:{'Idempotency-Key':key});try{localStorage.removeItem(draftKey);}catch{}onSaved(saved);}catch(e){error=(e as Error).message;}finally{busy=false;}}
+ async function save(){
+  if(busy || draftAvailable)return;
+  error='';
+  if(materials.some(m=>!m.material_id)){
+   error='追加した資材を選択するか、資材行を削除してください。';
+   return;
+  }
+  busy=true;
+  try{
+   const payload=body();
+   const serialized=JSON.stringify(payload);
+   if(serialized!==attemptBody){key=uuid();attemptBody=serialized;}
+   await draft();
+   const saved=await send(entry?'entries/'+entry.id:'entries',entry?'PATCH':'POST',
+    entry?{...payload,expected_version:entry.version}:payload,
+    entry?{}:{'Idempotency-Key':key});
+   try{localStorage.removeItem(draftKey);}catch{}
+   await onSaved(saved);
+  }catch(e){error=(e as Error).message;}
+  finally{busy=false;}
+ }
 </script>
-<form on:submit|preventDefault={save} on:input={draft} on:change={draft}>
- <span class="sr-only" aria-live="polite">{selectionNotice}</span>
  {#if draftAvailable}<div class="notice">この端末に入力途中の下書きがあります。<button type="button" class="quiet" on:click={restore}>復元する</button><button type="button" class="quiet" on:click={clearDraft}>削除</button></div>{/if}
+{#if draftAvailable && error}<p class="error" role="alert">{error}</p>{/if}
+<form inert={busy || draftAvailable} aria-busy={busy} on:submit|preventDefault={save} on:input={draft} on:change={draft}>
+ <span class="sr-only" aria-live="polite">{selectionNotice}</span>
  <div class="form-pair work-pair"><label>作業日<input type="date" bind:value={date} required /></label><label>作業<select bind:value={work}>{#each data.context.works as w}<option value={w.value}>{w.label}</option>{/each}</select></label></div>
  <fieldset><legend>天気 <span class="optional">任意・複数選択可</span></legend><div class="choices">{#each data.context.weathers as item}<label class="choice"><input type="checkbox" bind:group={weather} value={item.value} />{item.label}</label>{/each}</div></fieldset>
  <div class="form-pair work-pair"><label>開始時刻 <span class="optional">任意</span><input type="time" bind:value={startTime} /></label><label>終了時刻 <span class="optional">任意</span><input type="time" bind:value={endTime} /></label></div>

@@ -106,7 +106,7 @@ function coordinate(value, min, max, label) {
 function normalizeCatalog(db, table, body, current = null) {
   const fields = catalogFields[table];
   assert(fields, "この種類は編集できません。", 405);
-  only(body, [...fields, "field_sources", ...(current ? ["archived"] : [])]);
+  only(body, [...fields, "field_sources", ...(current ? ["archived", "expected_updated_at"] : [])]);
   const result = {};
   for (const key of fields) {
     if (!Object.hasOwn(body, key)) continue;
@@ -224,9 +224,14 @@ export function updateCatalog(db, table, id, body) {
   const current = catalogRow(db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id));
   if (!current) throw new Problem(404, "登録情報が見つかりません。", "not_found");
   const changes = normalizeCatalog(db, table, body, current);
-  changes.updated_at = new Date().toISOString();
+  const conflict = () => new Problem(409, "登録情報が更新されています。再読み込みして変更内容を確認してください。", "conflict");
+  if (Object.hasOwn(body, "expected_updated_at") && body.expected_updated_at !== current.updated_at) throw conflict();
+  const last = Date.parse(current.updated_at);
+  changes.updated_at = new Date(Math.max(Date.now(), Number.isFinite(last) ? last + 1 : 0)).toISOString();
   try {
-    db.prepare(`UPDATE ${table} SET ${Object.keys(changes).map(k=>k+"=?").join(",")} WHERE id=?`).run(...Object.values(changes), id);
+    const result = db.prepare(`UPDATE ${table} SET ${Object.keys(changes).map(k=>k+"=?").join(",")} WHERE id=? AND updated_at IS ?`)
+      .run(...Object.values(changes), id, current.updated_at);
+    if (!result.changes) throw conflict();
   } catch(e) { if (String(e.message).includes("UNIQUE")) throw new Problem(409,"同じ名前が登録されています。候補から選んでください。","duplicate"); throw e; }
   return catalogRow(db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id));
 }
@@ -539,11 +544,23 @@ export function listEntries(db, url) {
   }
   const offset = Number(url.searchParams.get("offset") || 0);
   assert(Number.isSafeInteger(offset) && offset >= 0, "offsetが不正です。");
+  const cursor = url.searchParams.get("cursor");
+  if (cursor !== null) {
+    assert(!url.searchParams.has("offset"), "cursorとoffsetは併用できません。");
+    let values;
+    try { values = JSON.parse(cursor); } catch {}
+    assert(Array.isArray(values) && values.length === 3 && values.every(v => typeof v === "string"), "cursorが不正です。");
+    clauses.push("(date, updated_at, id) < (?, ?, ?)");
+    args.push(...values);
+  }
   const rows = db
     .prepare(
-      `SELECT id FROM entries ${clauses.length ? "WHERE " + clauses.join(" AND ") : ""} ORDER BY date DESC, updated_at DESC LIMIT 50 OFFSET ?`,
+      `SELECT id,date,updated_at FROM entries ${clauses.length ? "WHERE " + clauses.join(" AND ") : ""} ORDER BY date DESC, updated_at DESC, id DESC LIMIT 51 OFFSET ?`,
     )
     .all(...args, offset);
+  const hasMore = rows.length > 50;
+  if (hasMore) rows.pop();
+  const last = rows.at(-1);
   const material_names = {};
   const equipment_names = {};
   if (rows.length) {
@@ -555,7 +572,8 @@ export function listEntries(db, url) {
   }
   return {
     items: rows.map((x) => getEntry(db, x.id)),
-    next_offset: rows.length === 50 ? offset + 50 : null,
+    next_offset: hasMore && cursor === null ? offset + 50 : null,
+    next_cursor: hasMore ? JSON.stringify([last.date, last.updated_at, last.id]) : null,
     material_names,
     equipment_names,
   };

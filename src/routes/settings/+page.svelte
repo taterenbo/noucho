@@ -19,6 +19,7 @@
  function setTab(key:string){tab=key;showArchived=false;error='';message='';reset();}
  function edit(item:any){editing=item;form={name:item.name,kind:item.kind||'field',area_m2:item.area_m2||'',description:item.description||'',address:item.address||'',latitude:item.latitude??'',longitude:item.longitude??'',crop_id:item.crop_id||'',variety_id:item.variety_id||'',start_date:item.start_date||'',memo:item.memo||'',category:item.category||'',manufacturer:item.manufacturer||'',composition:item.composition||'',default_unit_id:item.default_unit_id||''};error='';message='';window.scrollTo({top:0,behavior:'smooth'});}
  function payload(){const body:any={name:form.name};
+  if(editing)body.expected_updated_at=editing.updated_at;
   if(tab==='locations')Object.assign(body,{kind:form.kind,area_m2:form.area_m2||null,description:form.description||null,address:form.address||null,latitude:form.latitude===''?null:Number(form.latitude),longitude:form.longitude===''?null:Number(form.longitude)});
   if(tab==='varieties')body.crop_id=form.crop_id||null;
   if(tab==='cultivations')Object.assign(body,{variety_id:form.variety_id||null,start_date:form.start_date||null,memo:form.memo||null});
@@ -27,8 +28,8 @@
   return body;
  }
  async function save(){busy=true;error='';message='';try{await send(editing?`${tab}/${editing.id}`:tab,editing?'PATCH':'POST',payload());message=editing?'変更しました。':'登録しました。';reset();await invalidateAll();}catch(e){error=(e as Error).message;}finally{busy=false;}}
- async function archive(item:any){busy=true;error='';message='';try{await send(`${tab}/${item.id}`,'PATCH',{archived:!item.archived_at});message=item.archived_at?'使用中に戻しました。':'使用終了にしました。';if(editing?.id===item.id)reset();await invalidateAll();}catch(e){error=(e as Error).message;}finally{busy=false;}}
- async function setDefaultUnit(item:any,event:Event){const value=(event.currentTarget as HTMLSelectElement).value;error='';message='';busy=true;try{await send(`materials/${item.id}`,'PATCH',{default_unit_id:value||null});message='よく使う単位を変更しました。';}catch(e){error=(e as Error).message;}finally{await invalidateAll();busy=false;}}
+ async function archive(item:any){busy=true;error='';message='';try{await send(`${tab}/${item.id}`,'PATCH',{archived:!item.archived_at,expected_updated_at:item.updated_at});message=item.archived_at?'使用中に戻しました。':'使用終了にしました。';if(editing?.id===item.id)reset();await invalidateAll();}catch(e){error=(e as Error).message;}finally{busy=false;}}
+ async function setDefaultUnit(item:any,event:Event){const value=(event.currentTarget as HTMLSelectElement).value;error='';message='';busy=true;try{await send(`materials/${item.id}`,'PATCH',{default_unit_id:value||null,expected_updated_at:item.updated_at});message='よく使う単位を変更しました。';}catch(e){error=(e as Error).message;}finally{await invalidateAll();busy=false;}}
  async function confirmOperation(purpose:string){const result=await send('confirmation/options','POST',{purpose});const response=await startAuthentication({optionsJSON:result.options});const verified=await send('confirmation/verify','POST',{flow:result.flow,response});return {'X-Noucho-Confirmation':verified.proof};}
  async function issue(){error='';busy=true;try{const headers=await confirmOperation('token_create');newToken=(await send('tokens','POST',{name:tokenName},headers)).token;tokenName='';await invalidateAll();}catch(e){error=(e as Error).message;}finally{busy=false;}}
  async function revoke(id:string){error='';try{const headers=await confirmOperation('token_remove');await api(`tokens/${id}`,{method:'DELETE',headers});newToken='';await invalidateAll();}catch(e){error=(e as Error).message;}}

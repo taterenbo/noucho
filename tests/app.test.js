@@ -740,3 +740,49 @@ test('パスキー移行は日誌の作成者を保持し、旧セッション�
  db.close();db=openDatabase(path);assert.equal(getEntry(db,entry.id).created_by,user);assert.equal(authenticate(db,req('/','GET',undefined,{authorization:`Bearer ${token.token}`})),null);assert.equal(authenticate(db,req('/','GET',undefined,{cookie:`noucho_session=${session.token}`})),null);assert.equal(db.prepare('PRAGMA table_info(users)').all().some(x=>x.name==='password_hash'),false);assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
  }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test("バックアップ元がない場合や空の場合はファイルを生成しない", t => {
+  const dir = mkdtempSync(join(tmpdir(), "noucho-missing-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = join(dir, "source.sqlite"), dest = join(dir, "backup.sqlite");
+  for (const empty of [false, true]) {
+    if (empty) writeFileSync(source, "");
+    const result = spawnSync(process.execPath, ["scripts/backup.js", dest], {
+      env: { ...process.env, DATABASE_PATH: source },
+    });
+    assert.equal(result.status, 1);
+    assert.throws(() => statSync(dest), {code:"ENOENT"});
+    if (!empty) assert.throws(() => statSync(source), {code:"ENOENT"});
+  }
+});
+
+test("登録情報の更新時に古い更新日時を拒否する", t => {
+  const { db } = fixture(t);
+  const item = createCatalog(db, "materials", {name:"肥料"});
+  const patch = {expected_updated_at:item.updated_at, name:"肥料A"};
+  const updated = updateCatalog(db, "materials", item.id, patch);
+  assert.ok(updated.updated_at > item.updated_at);
+  assert.throws(() => updateCatalog(db, "materials", item.id, {...patch,name:"肥料B"}), {status:409});
+  assert.equal(db.prepare("SELECT name FROM materials WHERE id=?").get(item.id).name, "肥料A");
+});
+
+test("日誌50件の境界と同時刻の並び順、新規追加後の続き", t => {
+  const {db,user} = fixture(t);
+  const url = new URL("http://localhost/api/v1/entries");
+  for(let i=0;i<50;i++) createEntry(db,user,base,"page-test-"+i);
+  const exact = listEntries(db,url);
+  assert.equal(exact.next_offset,null);
+  assert.equal(exact.next_cursor,null);
+  createEntry(db,user,base,"page-test-50");
+  db.exec("UPDATE entries SET updated_at='2026-10-19T10:00:00.000Z'");
+  const first = listEntries(db,url);
+  assert.equal(first.next_offset,50);
+  const expected = db.prepare("SELECT id FROM entries ORDER BY id DESC").all().map(row=>row.id);
+  createEntry(db,user,{...base,date:"2026-10-20"},"page-test-new");
+  url.searchParams.set("cursor",first.next_cursor);
+  const end = listEntries(db,url);
+  assert.deepEqual([...first.items,...end.items].map(row=>row.id),expected);
+  assert.equal(end.next_cursor,null);
+  url.searchParams.set("cursor","invalid");
+  assert.throws(()=>listEntries(db,url),{status:400});
+});

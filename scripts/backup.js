@@ -1,7 +1,7 @@
-import { backup } from "node:sqlite";
+import { backup, DatabaseSync } from "node:sqlite";
 import { closeSync, mkdirSync, openSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
-import { openDatabase } from "../src/lib/server/db.js";
+const source = process.env.DATABASE_PATH || "./data/noucho.sqlite";
 const destination = process.argv[2];
 if (!destination) {
   console.error("使い方: pnpm backup /別の保存先/noucho-backup.sqlite");
@@ -19,7 +19,11 @@ try {
 }
 let db;
 try {
-  db = openDatabase();
+  db = new DatabaseSync(source, { readOnly: true });
+  if (!db.prepare("SELECT 1 FROM schema_versions WHERE version=1").get()) {
+    throw new Error("農帖のデータベースを確認できません。");
+  }
+  db.prepare("SELECT id FROM entries LIMIT 1").get();
   await backup(db, destination);
   console.log("バックアップを保存しました。");
 } catch (error) {
