@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from "node
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { backup, DatabaseSync } from "node:sqlite";
+import { Database } from "bun:sqlite";
 import { randomUUID, randomBytes } from "node:crypto";
 import { openDatabase } from "../src/lib/server/db.js";
 import {
@@ -395,7 +395,10 @@ test("永続DBを再度開いても保存され、バックアップから復元
     db = openDatabase(path);
     const user = setUser(db, "test", "long-enough-password");
     const entry = createEntry(db, user, base, "a");
-    await backup(db, join(dir, "backup.sqlite"));
+    const result = spawnSync(process.execPath, ["scripts/backup.js", join(dir, "backup.sqlite")], {
+      env: { ...process.env, DATABASE_PATH: path }, encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
     db.close();
     db = openDatabase(path);
     assert.equal(getEntry(db, entry.id).work, "seedling");
@@ -636,7 +639,7 @@ test('旧複数対象に資材がある場合、移行は全体をロールバ�
     const e=createEntry(db,user,{...base,cultivation_id:a.id,materials:[{material_id:m.id,quantity:'10',unit_id:'kg'}]},'v4-unsafe');
     makeV4(db,e.id,b.id);db.close();db=null;
     assert.throws(()=>openDatabase(path),/自動分割できません/);
-    db=new DatabaseSync(path,{readOnly:true});
+    db=new Database(path,{readonly:true});
     assert.equal(db.prepare('SELECT count(*) n FROM entry_targets WHERE entry_id=?').get(e.id).n,2);
     assert.equal(db.prepare('SELECT quantity FROM entry_materials WHERE entry_id=?').get(e.id).quantity,'10');
     assert.equal(db.prepare('SELECT count(*) n FROM schema_versions WHERE version=5').get().n,0);

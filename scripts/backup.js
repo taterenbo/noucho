@@ -1,10 +1,10 @@
-import { backup, DatabaseSync } from "node:sqlite";
+import { Database } from "bun:sqlite";
 import { closeSync, mkdirSync, openSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 const source = process.env.DATABASE_PATH || "./data/noucho.sqlite";
 const destination = process.argv[2];
 if (!destination) {
-  console.error("使い方: pnpm backup /別の保存先/noucho-backup.sqlite");
+  console.error("使い方: bun run backup /別の保存先/noucho-backup.sqlite");
   process.exit(1);
 }
 mkdirSync(dirname(destination), { recursive: true, mode: 0o700 });
@@ -19,12 +19,12 @@ try {
 }
 let db;
 try {
-  db = new DatabaseSync(source, { readOnly: true });
+  db = new Database(source, { readonly: true });
   if (!db.prepare("SELECT 1 FROM schema_versions WHERE version=1").get()) {
     throw new Error("農帖のデータベースを確認できません。");
   }
   db.prepare("SELECT id FROM entries LIMIT 1").get();
-  await backup(db, destination);
+  db.prepare("VACUUM INTO ?").run(destination);
   console.log("バックアップを保存しました。");
 } catch (error) {
   try { unlinkSync(destination); } catch {}

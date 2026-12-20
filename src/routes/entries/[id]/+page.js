@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { loadCatalogs } from "$lib/load.js";
+import { loadCatalogs } from "#lib/load.js";
 export async function load({ fetch, params }) {
   const response = await fetch(`/api/v1/entries/${params.id}`);
   if (!response.ok) error(response.status, "日誌を読み込めませんでした。");

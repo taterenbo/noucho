@@ -1,12 +1,12 @@
 <script lang="ts">
- import CultivationPicker from '$lib/CultivationPicker.svelte';
- import { api } from '$lib/client';
+ import CultivationPicker from '#lib/CultivationPicker.svelte';
+ import { api } from '#lib/client.ts';
  import { goto } from '$app/navigation';
  export let data:any;
  let entries:any[]=data.entries,filter=data.filter,error='',busy=false,nextCursor:string|null=data.next_cursor,materialNames:Record<string,string>=data.material_names,equipmentNames:Record<string,string>=data.equipment_names,loadedData=data;
  $: if(data !== loadedData){loadedData=data;entries=data.entries;filter=data.filter;nextCursor=data.next_cursor;materialNames=data.material_names;equipmentNames=data.equipment_names;error='';}
  const materialSummary=(materials:any[])=>{const names=materials.slice(0,3).map(m=>materialNames[m.material_id] || '名前を取得できません');return names.join('、')+(materials.length>3 ? ` ほか${materials.length-3}点` : '');};
- async function chooseFilter(id:string){busy=true;error='';try{const query=new URLSearchParams();if(id)query.set('cultivation_id',id);await goto(`/entries${query.size ? '?'+query : ''}`,{keepFocus:true,noScroll:true});}catch(e){error=(e as Error).message;}finally{busy=false;}}
+ async function chooseFilter(id:string){busy=true;error='';try{const query=new URLSearchParams();if(id)query.set('cultivation_id',id);await goto(`/entries${query.size ? '?'+query : ''}`,{reset:false});}catch(e){error=(e as Error).message;}finally{busy=false;}}
  const workLabel=(value:string)=>data.context.works.find((x:any)=>x.value===value)?.label || value;
  const weatherLabel=(value:string)=>data.context.weathers.find((x:any)=>x.value===value)?.label || value;
  const location=(id:string)=>data.locations.find((x:any)=>x.id===id)?.name || '指定なし';

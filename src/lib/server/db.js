@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { Database } from "bun:sqlite";
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -15,7 +15,7 @@ export function openDatabase(
       if (error.code !== "EEXIST") throw error;
     }
   }
-  const db = new DatabaseSync(path);
+  const db = new Database(path, { strict: true, create: true });
   db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS schema_versions (version INTEGER PRIMARY KEY);
   `);

@@ -1,6 +1,6 @@
 import { redirect } from "@sveltejs/kit";
-import { authenticate } from "$lib/server/auth.js";
-import { getDatabase } from "$lib/server/db.js";
+import { authenticate } from "#lib/server/auth.js";
+import { getDatabase } from "#lib/server/db.js";
 export async function handle({ event, resolve }) {
   if (
     !event.url.pathname.startsWith("/api/") &&

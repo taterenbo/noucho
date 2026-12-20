@@ -1,9 +1,9 @@
 <script lang="ts">
- import Icon from '$lib/Icon.svelte';
+ import Icon from '#lib/Icon.svelte';
  import { invalidateAll } from '$app/navigation';
  import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
- import { send,api } from '$lib/client';
- import CropPicker from '$lib/CropPicker.svelte';
+ import { send,api } from '#lib/client.ts';
+ import CropPicker from '#lib/CropPicker.svelte';
  export let data:any;
  const tabs=[['locations','場所'],['crops','作物'],['varieties','品種'],['cultivations','栽培単位'],['materials','肥料・種苗・資材'],['equipment','道具・機械']];
  const descriptions:Record<string,string>={locations:'畑、自宅、小屋など、作業する場所を登録します。',crops:'トマトやダイコンなど、作物の種類を登録します。',varieties:'品種と作物の種類を結びつけます。',cultivations:'同じ品種でも、別々に記録したい場合は分けて登録できます。育苗中でも登録できます。',materials:'使う肥料、種や苗、栽培資材などを登録します。',equipment:'作業に使う道具や機械を登録します。'};

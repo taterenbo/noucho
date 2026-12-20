@@ -4,7 +4,7 @@ const db=openDatabase();
 try {
   const recovery=process.argv[2]==='--recover';
   if(recovery){
-    const email=process.argv[3];if(!email)throw new Error('使い方: pnpm invite --recover メールアドレス');
+    const email=process.argv[3];if(!email)throw new Error('使い方: bun run invite --recover メールアドレス');
     const user=db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email.trim());if(!user)throw new Error('利用者が見つかりません。');
     const result=createInvite(db,{purpose:'recovery',targetUserId:user.id});console.log(`${passkeyOrigin()}/register#${result.token}`);
   } else {

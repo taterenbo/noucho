@@ -1,5 +1,5 @@
 <script lang="ts">
- import Icon from '$lib/Icon.svelte';
+ import Icon from '#lib/Icon.svelte';
  import { onMount, tick } from 'svelte';
  import { slide } from 'svelte/transition';
  import CultivationPicker from './CultivationPicker.svelte';

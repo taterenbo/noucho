@@ -1,4 +1,4 @@
-import { loadCatalogs } from "$lib/load.js";
+import { loadCatalogs } from "#lib/load.js";
 export async function load({ fetch }) {
   return {
     ...(await loadCatalogs(fetch)),

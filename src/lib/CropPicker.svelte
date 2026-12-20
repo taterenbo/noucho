@@ -1,5 +1,5 @@
 <script lang="ts">
- import Icon from '$lib/Icon.svelte';
+ import Icon from '#lib/Icon.svelte';
  import { onMount } from 'svelte';
  export let crops:any[]=[];
  export let value='';

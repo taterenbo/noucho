@@ -15,17 +15,17 @@ Drafts stay in the browser. Opening the app offline and automatic synchronizatio
 
 ## Run locally
 
-Use Node.js 24 and pnpm 10. If you use Nix, run `nix develop` first to enter the development shell. For direnv, review `.envrc` before running `direnv allow`.
+Use Bun 1.4.2 or later. If you use Nix, run `nix develop` first to enter the development shell. For direnv, review `.envrc` before running `direnv allow`.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm invite
-pnpm dev
+bun install --frozen-lockfile
+bun run invite
+bun run dev
 ```
 
 Open the invitation link printed by the second command. Enter your email address and register a passkey for the first administrator. Use [localhost:5173](http://localhost:5173) consistently. Passkeys are tied to the host where you register them.
 
-The default database is `./data/noucho.sqlite`. Set `DATABASE_PATH` to choose another file. A new database starts with units of measure and an empty journal and catalog. To populate an empty catalog with sample data, run `pnpm demo`.
+The default database is `./data/noucho.sqlite`. Set `DATABASE_PATH` to choose another file. A new database starts with units of measure and an empty journal and catalog. To populate an empty catalog with sample data, run `bun run demo`.
 
 ## Accounts and recovery
 
@@ -33,7 +33,7 @@ The initial invitation command works only while the database has no administrato
 
 Noucho uses email addresses as identifiers. It does not send invitations or verify email ownership. Confirm the recipient's identity and share the link privately. Each link works once and expires after 24 hours.
 
-If all administrators lose access, run `pnpm invite --recover user@example.com` with the same `ORIGIN` and `DATABASE_PATH` as the server. Completing recovery revokes that user's previous passkeys, sessions, and agent tokens.
+If all administrators lose access, run `bun run invite --recover user@example.com` with the same `ORIGIN` and `DATABASE_PATH` as the server. Completing recovery revokes that user's previous passkeys, sessions, and agent tokens.
 
 ## Connect an AI agent
 
@@ -47,34 +47,34 @@ Agents can read and update entries and catalog items using Bearer authentication
 ## Test and build
 
 ```sh
-pnpm test
-pnpm check
-pnpm build
+bun test
+bun run check
+bun run build
 ```
 
 Tests use temporary databases and cover journal edits, authentication, migrations, unit conversions, and backup restoration.
 
 ## Deploy
 
-To run the server manually, start with a writable data directory and set the public HTTPS origin before issuing invitations.
+For NixOS, see the [service setup guide](docs/nixos.md) (Japanese). To run the server manually, start with a writable data directory and set the public HTTPS origin before issuing invitations.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
+bun install --frozen-lockfile
+bun run build
 export ORIGIN=https://noucho.example.com
 export DATABASE_PATH=/var/lib/noucho/noucho.sqlite
-HOST=127.0.0.1 PORT=3000 node build
+HOST=127.0.0.1 PORT=3000 bun --no-install build/index.js
 ```
 
-Run one application process with SQLite on persistent local storage. Configure an HTTPS reverse proxy to forward requests to `127.0.0.1:3000`. The browser's public origin must match `ORIGIN` exactly, without a trailing slash. See [example settings](.env.example). Keep production and development settings separate.
+Run one application process with SQLite on persistent local storage. Configure an HTTPS reverse proxy to forward requests to `127.0.0.1:3000`. The browser's public origin must match `ORIGIN` exactly, without a trailing slash. See [example settings](.env.example). Bun loads `.env` from the working directory, so keep production and development settings separate.
 
 ## Back up and restore
 
-Use a new destination for each snapshot. The command uses the SQLite Online Backup API and refuses to overwrite an existing file.
+Use a new destination for each snapshot. The command uses SQLite's `VACUUM INTO` and refuses to overwrite an existing file.
 
 ```sh
 DATABASE_PATH=/var/lib/noucho/noucho.sqlite \
-  pnpm backup /path/to/backups/noucho-$(date +%Y%m%d-%H%M%S).sqlite
+  bun run backup /path/to/backups/noucho-$(date +%Y%m%d-%H%M%S).sqlite
 ```
 
 Keep backups private, schedule copies to separate storage, and test restoration regularly. Copying only the live database file can miss recent changes in the write-ahead log. To restore, stop the server, place the snapshot in an empty directory, point `DATABASE_PATH` at it, and restart the server.

@@ -1,5 +1,5 @@
 <script lang="ts">
- import EntryForm from '$lib/EntryForm.svelte';
+ import EntryForm from '#lib/EntryForm.svelte';
  import { goto } from '$app/navigation';
  export let data:any;
 </script>

@@ -1,4 +1,4 @@
-import { loadCatalogs } from "$lib/load.js";
+import { loadCatalogs } from "#lib/load.js";
 export async function load({ fetch, url }) {
   const filter = url.searchParams.get("cultivation_id") || "";
   const query = new URLSearchParams();

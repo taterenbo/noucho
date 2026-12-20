@@ -1,12 +1,12 @@
 <script lang="ts">
- import EntryForm from '$lib/EntryForm.svelte';
+ import EntryForm from '#lib/EntryForm.svelte';
  import { invalidateAll } from '$app/navigation';
- import { page } from '$app/stores';
- export let data:any;
+ import { page } from '$app/state';
+ let { data }: { data: any } = $props();
  const workLabel=(value:string)=>data.context.works.find((x:any)=>x.value===value)?.label || value;
- let saved=false;
+ let saved=$state(false);
  async function onSaved(){saved=true;await invalidateAll();}
 </script>
-<a class="back-link" href={$page.url.searchParams.has("cultivation_id") ? `/entries?${new URLSearchParams({cultivation_id:$page.url.searchParams.get("cultivation_id") || ""})}` : "/entries"}>← 日誌一覧に戻る</a><div class="page-heading"><div><h1>{data.entry.date} の{workLabel(data.entry.work)}</h1></div><span class="work-tag">保存済み · 第{data.entry.version}版</span></div>
-{#if saved || $page.url.searchParams.has('saved')}<div class="notice" role="status">日誌を保存しました。</div>{/if}
+<a class="back-link" href={page.url.searchParams.has("cultivation_id") ? `/entries?${new URLSearchParams({cultivation_id:page.url.searchParams.get("cultivation_id") || ""})}` : "/entries"}>← 日誌一覧に戻る</a><div class="page-heading"><div><h1>{data.entry.date} の{workLabel(data.entry.work)}</h1></div><span class="work-tag">保存済み · 第{data.entry.version}版</span></div>
+{#if saved || page.url.searchParams.has('saved')}<div class="notice" role="status">日誌を保存しました。</div>{/if}
 <div class="detail-grid"><section class="card">{#key `${data.entry.id}:${data.entry.version}`}<EntryForm {data} entry={data.entry} {onSaved}/>{/key}</section><aside><section class="card"><h2>使用量と根拠</h2>{#each data.entry.materials as m}<div class="summary-item"><h3>{data.materials.find((x:any)=>x.id===m.material_id)?.name}</h3><p>{#if m.quantity}{m.quantity} {data.units.find((u:any)=>u.id===m.unit_id)?.name}{:else}使用量は未入力{/if}{#if m.converted_quantity}<strong> → {m.converted_quantity} {data.units.find((u:any)=>u.id===m.converted_unit_id)?.name}</strong>{:else if m.normalized && m.normalized.unit_id!==m.unit_id}<strong> → {m.normalized.quantity} {data.units.find((u:any)=>u.id===m.normalized.unit_id)?.name}</strong>{/if}</p>{#if m.basis}<details><summary>{m.basis.kind==='estimated'?'推定の根拠':m.basis.kind==='calculated'?'計算の根拠':'申告の根拠'}</summary>{#if m.basis.inputs}<p>{m.basis.inputs.count} × {m.basis.inputs.package.content_value} {data.units.find((u:any)=>u.id===m.basis.inputs.package.content_unit_id)?.name}</p><p>{m.basis.inputs.package.name}</p>{:else}<p>{m.basis.explanation}</p>{#if m.basis.original_quantity}<p>元の数量：{m.basis.original_quantity} {data.units.find((u:any)=>u.id===m.basis.original_unit_id)?.name}</p>{/if}{#if m.basis.source_url}<a href={m.basis.source_url} target="_blank" rel="noreferrer">出典 ↗</a>{/if}{/if}</details>{/if}</div>{/each}{#if !data.entry.materials.length}<p class="fine">資材の使用は記録されていません。</p>{/if}</section><section class="card history"><h2>変更履歴</h2>{#each data.history as h}<details><summary>第{h.version}版 · {new Date(h.created_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})}</summary><p>{h.snapshot.date} / {workLabel(h.snapshot.work)}</p><p>{h.snapshot.notes || 'メモなし'}</p><p>使用資材：{h.snapshot.materials.length}件</p></details>{/each}</section></aside></div>
